@@ -225,6 +225,71 @@ class Daily60sNewsPlugin(Star):
                     return content, False
                 await asyncio.sleep(1)
 
+    @staticmethod
+    def _parse_times(value) -> list[str]:
+        """
+        解析推送时间，支持用逗号分隔多个时间，如 "08:00,18:00"
+        :return: 规范化后的 "HH:MM" 列表，无效的时间会被忽略
+        """
+        times = []
+        for part in str(value).replace("，", ",").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                parsed = datetime.datetime.strptime(part, "%H:%M")
+            except ValueError:
+                logger.warning(f"[每日新闻] 忽略无效的推送时间: {part}")
+                continue
+            times.append(parsed.strftime("%H:%M"))
+        return times
+
+    def _parse_target(self, entry) -> tuple[str, list[str]]:
+        """
+        解析 groups 中的一项。可在末尾用 "|时间" 单独指定该目标的推送时间，
+        如 "aiocqhttp:FriendMessage:123456|10:00"；不写时使用全局 push_time。
+        :return: (目标标识符, 推送时间列表)
+        """
+        entry = str(entry).strip()
+        if "|" in entry:
+            umo, times = entry.rsplit("|", 1)
+            parsed = self._parse_times(times)
+            if parsed:
+                return umo.strip(), parsed
+            entry = umo.strip()
+        return entry, self._parse_times(self.push_time)
+
+    def _all_targets(self) -> list[str]:
+        """所有推送目标（不含时间后缀）"""
+        return [self._parse_target(entry)[0] for entry in self.config.groups]
+
+    def _targets_at(self, slot: str) -> list[str]:
+        """在指定时间点需要推送的目标"""
+        return [
+            umo
+            for umo, times in map(self._parse_target, self.config.groups)
+            if slot in times
+        ]
+
+    def _next_push(self) -> tuple[datetime.datetime, str] | None:
+        """
+        计算下一个推送时间点
+        :return: (推送时刻, "HH:MM")，没有有效时间时返回 None
+        """
+        slots = {t for entry in self.config.groups for t in self._parse_target(entry)[1]}
+        if not slots:
+            slots = set(self._parse_times(self.push_time))
+        now = datetime.datetime.now()
+        best = None
+        for slot in slots:
+            hour, minute = map(int, slot.split(":"))
+            next_push = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if next_push <= now:
+                next_push += datetime.timedelta(days=1)
+            if best is None or next_push < best[0]:
+                best = (next_push, slot)
+        return best
+
     async def _send_custom_message_to_groups(self, content: str) -> int:
         """
         把自定义文本内容推送到所有已配置的群组
@@ -232,7 +297,7 @@ class Daily60sNewsPlugin(Star):
         :return: 成功推送的群组数量
         """
         success = 0
-        for target in self.config.groups:
+        for target in self._all_targets():
             try:
                 message_chain = MessageChain().message(content)
                 logger.info(f"[每日新闻] 推送自定义内容: {content[:50]}...")
@@ -246,11 +311,12 @@ class Daily60sNewsPlugin(Star):
             await asyncio.sleep(2)  # 防止推送过快
         return success
 
-    async def _send_daily_news_to_groups(self):
+    async def _send_daily_news_to_groups(self, targets: list[str] | None = None):
         """
-        推送新闻到所有目标群组
+        推送新闻到目标群组
+        :param targets: 要推送的目标，默认为全部已配置的目标
         """
-        for target in self.config.groups:
+        for target in self._all_targets() if targets is None else targets:
             try:
                 if self.news_type == "text":
                     news_content, _ = await self._get_text_news()
@@ -278,12 +344,10 @@ class Daily60sNewsPlugin(Star):
         计算距离下次推送的秒数
         :return: 距离下次推送的秒数
         """
-        now = datetime.datetime.now()
-        hour, minute = map(int, self.push_time.split(":"))
-        next_push = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        if next_push <= now:
-            next_push += datetime.timedelta(days=1)
-        return (next_push - now).total_seconds()
+        nxt = self._next_push()
+        if nxt is None:
+            return 0.0
+        return max((nxt[0] - datetime.datetime.now()).total_seconds(), 0.0)
 
     async def _delete_expired_news_files(self):
         """
@@ -307,12 +371,20 @@ class Daily60sNewsPlugin(Star):
         """
         while True:
             try:
-                sleep_time = self._calculate_sleep_time()
-                logger.info(f"[每日新闻] 下次推送将在 {sleep_time / 3600:.2f} 小时后")
+                nxt = self._next_push()
+                if nxt is None:
+                    logger.warning("[每日新闻] 没有有效的推送时间，请检查 push_time 配置")
+                    await asyncio.sleep(3600)
+                    continue
+                push_at, slot = nxt
+                sleep_time = max((push_at - datetime.datetime.now()).total_seconds(), 0)
+                logger.info(
+                    f"[每日新闻] 下次推送将在 {sleep_time / 3600:.2f} 小时后（{slot}）"
+                )
                 await asyncio.sleep(sleep_time)
                 await self._update_news_files()
                 await self._delete_expired_news_files()
-                await self._send_daily_news_to_groups()
+                await self._send_daily_news_to_groups(self._targets_at(slot))
                 await asyncio.sleep(60)  # 避免重复推送
             except Exception as e:
                 logger.error(f"[每日新闻] 定时任务出错: {e}")
