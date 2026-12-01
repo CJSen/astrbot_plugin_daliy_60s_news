@@ -2,7 +2,7 @@
   "groups": {
     "description": "需要推送60s新闻的群组唯一标识符列表",
     "type": "list",
-    "hint": "填写需要接收60s新闻推送的群组唯一标识符，如: wechatpadpro:GroupMessage:575xxxx1665@chatroom",
+    "hint": "填写需要接收60s新闻推送的群组唯一标识符，如: wechatpadpro:GroupMessage:575xxxx1665@chatroom\n可在末尾加 |时间 单独指定该目标的推送时间，如: aiocqhttp:FriendMessage:123456|10:00，不加则使用推送时间配置",
     "obvious_hint": true,
     "default": ["wechatpadpro:GroupMessage:你的群号@chatroom"]
   },
@@ -19,7 +19,7 @@
   "push_time": {
     "description": "推送时间(以服务器时区为准)",
     "type": "string",
-    "hint": "填写推送的时间，如: 08:00,18:00",
+    "hint": "填写推送的时间，如: 08:00，多个时间用逗号分隔，如: 08:00,18:00",
     "default": "08:00"
   },
   "save_days": {
