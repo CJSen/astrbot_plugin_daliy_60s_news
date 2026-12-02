@@ -1,5 +1,28 @@
 name: daily_60s_news # 这是你的插件的唯一识别名。
-desc: 这是 AstrBot 的一个每日60s新闻插件。支持定时发送命令获取新闻。 # 插件简短描述
+display_name: 每日60s新闻 # 插件展示名称
+short_desc: 每日定时向指定群组推送 60 秒新闻，支持文本/图片与多个推送时间。 # 紧凑 UI 使用的短描述
+desc: 一个为 AstrBot 设计的每日 60 秒新闻插件。支持按设定时间自动向指定群组推送新闻，可配置多个推送时间并为不同群组单独指定时间；同时支持通过命令获取当日新闻（文本或图片）、管理员手动推送及新闻缓存清理，理论上兼容 AstrBot 所有平台。 # 插件详细描述
 version: v1.0.7 # 插件版本号。格式：v1.1.1 或者 v1.1
 author: CJSen # 作者
 repo: https://github.com/CJSen/astrbot_plugin_daliy_60s_news # 插件的仓库地址
+support_platforms: # 支持的平台适配器列表，理论上支持所有平台
+  - aiocqhttp
+  - qq_official
+  - qq_official_webhook
+  - telegram
+  - wecom
+  - wecom_ai_bot
+  - lark
+  - dingtalk
+  - discord
+  - slack
+  - kook
+  - vocechat
+  - weixin_official_account
+  - weixin_oc
+  - satori
+  - misskey
+  - line
+  - matrix
+  - mattermost
+social_link: https://chjs.dpdns.org/ # 作者/项目主页
