@@ -84,7 +84,7 @@
 - `_conf_schema.json`：插件配置项的 JSON Schema。
 - `LICENSE`：开源许可证文件。
 - `README.md`：项目说明文档。
-- `AstrBot数据目录/plugins_data/astrbot_plugin_daily_60s_news/news`：缓存每日新闻的文本和图片文件夹。
+- `AstrBot数据目录/plugin_data/astrbot_plugin_daily_60s_news/news`：缓存每日新闻的文本和图片文件夹。
 
 ## 许可证说明
 
